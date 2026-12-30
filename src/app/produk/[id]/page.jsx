@@ -6,6 +6,7 @@ import { ambil, rp, img } from '@/lib/aw';
 import { kategoriProduk } from '@/lib/kategori';
 import PilihAddOn from '@/components/PilihAddOn';
 import { useSaya } from '@/components/Shell';
+import { terbang } from '@/components/Motion';
 
 export default function Detail() {
   const { id } = useParams();
@@ -60,7 +61,7 @@ export default function Detail() {
   };
 
   const bisaPesan = p && p.stok >= n;
-  const tambahKeKeranjang = async () => {
+  const tambahKeKeranjang = async (e) => {
     if (!bisaPesan) return;
     if (p.pilihan_add_on?.length) return setModeAddOn('keranjang');
     if (!akun) {
@@ -69,6 +70,7 @@ export default function Detail() {
       r.push('/masuk');
       return;
     }
+    terbang(e.currentTarget);
     await ubahItemKeranjang(p, n);
   };
   const beli = (addOn = '') => {

@@ -1,5 +1,5 @@
 'use client';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { list, Query, rp, img } from '@/lib/aw';
 import { useSaya } from '@/components/Shell';
@@ -11,14 +11,10 @@ import Ikon from '@/components/Ikon';
 import Logo from '@/components/Logo';
 import { Hitung, terbang } from '@/components/Motion';
 
-// Peragaan di hero: tiap tekan − stok turun dan rekap naik, sama seperti di dashboard mitra.
-function Live() {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const t = setInterval(() => setI((x) => x + 1), 2400);
-    return () => clearInterval(t);
-  }, []);
+const kurangiGerak = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Peragaan di hero: tiap ada yang terjual, stok turun dan rekap naik, sama seperti di dashboard mitra.
+function Live({ i }) {
   const n = i % 5, stok = 12 - n, rekap = 21000 + n * 7000;
   return (<div aria-hidden="true">
     <div className="live a"><small>Keripik pisang</small>
@@ -28,20 +24,37 @@ function Live() {
   </div>);
 }
 
-// Panggung hero: lapak miring mengikuti pointer. Mati otomatis kalau pengguna memilih mengurangi gerakan.
-function Panggung({ children }) {
+// Panggung hero: lapak miring mengikuti pointer dan memperagakan penjualan.
+// Peragaan serta teks berjalan berhenti saat hero tidak terlihat. Mati kalau pengguna mengurangi gerakan.
+function Panggung() {
   const ref = useRef(null);
+  const [laku, setLaku] = useState(0);
+  useEffect(() => {
+    const hero = ref.current.closest('.hero2');
+    if (kurangiGerak() || !('IntersectionObserver' in window)) return;
+    let t;
+    const io = new IntersectionObserver(([e]) => {
+      hero.toggleAttribute('data-jeda', !e.isIntersecting);
+      clearInterval(t);
+      if (e.isIntersecting) t = setInterval(() => { if (!document.hidden) setLaku((x) => x + 1); }, 3200);
+    });
+    io.observe(hero);
+    return () => { io.disconnect(); clearInterval(t); };
+  }, []);
   const gerak = (e) => {
     const el = ref.current;
-    if (!el || e.pointerType === 'touch' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!el || e.pointerType === 'touch' || kurangiGerak()) return;
     const b = el.getBoundingClientRect();
     const x = (e.clientX - b.left) / b.width - 0.5, y = (e.clientY - b.top) / b.height - 0.5;
     el.style.setProperty('--ry', `${x * 9}deg`); el.style.setProperty('--rx', `${-y * 7}deg`);
     el.style.setProperty('--px', `${x * 14}px`); el.style.setProperty('--py', `${y * 10}px`);
   };
   const diam = () => ['--rx', '--ry', '--px', '--py'].forEach((v) => ref.current?.style.setProperty(v, v.startsWith('--p') ? '0px' : '0deg'));
-  return <div className="stage" ref={ref} onPointerMove={gerak} onPointerLeave={diam}>{children}</div>;
+  return <div className="stage" ref={ref} onPointerMove={gerak} onPointerLeave={diam}><Lapak laku={laku} /><Live i={laku} /></div>;
 }
+
+// Adegan pembuka hanya diputar sekali per kunjungan, tidak diulang saat kembali ke katalog.
+let sudahBuka = false;
 
 const JUDUL = ['Belanja', 'di', 'lapak', 'teman', 'sekampus.'];
 const TICKER_ITEMS = Array.from({ length: 6 }, () => ['Ambil di lapak', 'QRIS', 'Bayar di tempat', 'Produk mitra KWU']).flat();
@@ -134,7 +147,7 @@ function useKolomProduk() {
   return kolom;
 }
 
-const ANIMASI_BERANDA = '.searchcard, .sec h2, .sec .sub, .stall, .prod, .step, .denah-beranda, .band';
+const ANIMASI_BERANDA = '.stall, .prod, .step, .band';
 
 export default function Beranda() {
   const { akun, peran, keranjang, ubahItemKeranjang } = useSaya();
@@ -147,11 +160,16 @@ export default function Beranda() {
   const [batasProduk, setBatasProduk] = useState(PRODUK_PER_TAMPIL);
   const [produkAddOn, setProdukAddOn] = useState(null);
   const [baru, setBaru] = useState(null);
+  const [arah, setArah] = useState(1);
+  const [buka] = useState(() => !sudahBuka);
+  const posisiLama = useRef(null);
   const judulProduk = useRef(null);
   const relLapak = useRef(null);
   const relProduk = useRef(null);
   const ujungProduk = useRef(null);
   const kolomProduk = useKolomProduk();
+
+  useEffect(() => { sudahBuka = true; }, []);
 
   useEffect(() => {
     const konten = document.getElementById('konten-utama');
@@ -269,11 +287,34 @@ export default function Beranda() {
     return () => observer.disconnect();
   }, [batasProduk, tampil.length, ukuranHalaman]);
 
+  // Saat katalog disaring, kartu yang bertahan bergeser ke tempat barunya.
+  const kartuTerlihat = () => [...(relProduk.current?.querySelectorAll('.prod') ?? [])]
+    .map((el) => [el, el.getBoundingClientRect()])
+    .filter(([, r]) => r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth);
+  const catatPosisi = () => {
+    if (!kurangiGerak()) posisiLama.current = new Map(kartuTerlihat().map(([el, r]) => [el.dataset.id, r]));
+  };
+  useLayoutEffect(() => {
+    const lama = posisiLama.current;
+    posisiLama.current = null;
+    if (!lama) return;
+    relProduk.current.scrollLeft = 0;
+    for (const [el, r] of kartuTerlihat()) {
+      const a = lama.get(el.dataset.id);
+      el.setAttribute('data-tata', '');
+      if (a && a.left === r.left && a.top === r.top) continue;
+      el.animate(a ? [{ transform: `translate(${a.left - r.left}px,${a.top - r.top}px)` }, { transform: 'none' }]
+        : [{ transform: 'scale(.92)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
+  }, [kategori, lapak]);
+
   const pilihKategori = (nilai) => {
+    if (nilai !== kategori) catatPosisi();
     setK(nilai);
     setBatasProduk(PRODUK_PER_TAMPIL);
   };
   const pilihLapak = (id) => {
+    catatPosisi();
     setLapak(id);
     if (id) {
       setQ('');
@@ -284,6 +325,7 @@ export default function Beranda() {
   };
 
   const handleUbah = (x, delta, dari) => {
+    setArah(delta);
     ubahItemKeranjang(x, delta);
     if (delta > 0) {
       if (akun) terbang(dari);
@@ -294,9 +336,9 @@ export default function Beranda() {
 
   return (
     <>
-      <div className="curtain" aria-hidden="true"><span className="brand"><Logo /></span></div>
+      {buka && <div className="curtain" aria-hidden="true"><span className="brand"><Logo /></span></div>}
       {produkAddOn && <PilihAddOn produk={produkAddOn} onTutup={() => setProdukAddOn(null)} />}
-      <section className="hero2">
+      <section className="hero2" data-buka={buka ? '' : undefined}>
         <div className="aurora" aria-hidden="true"><i /><i /><i /><b /></div>
         <div className="awning" aria-hidden="true" />
         <div className="wrap">
@@ -315,7 +357,7 @@ export default function Beranda() {
               </ul>
             )}
           </div>
-          <Panggung><Lapak /><Live /></Panggung>
+          <Panggung />
         </div>
         <div className="ticker" aria-hidden="true">
           <div className="ticker-track">
@@ -347,8 +389,8 @@ export default function Beranda() {
           <h2>Lapak mitra <span className="jml">{hasilLapak.length}</span></h2>
           <NavigasiKatalog rel={relLapak} label="lapak" jumlah={hasilLapak.length} />
           <div id="rel-lapak" ref={relLapak} className="rel-produk stalls" role="region" aria-label="Daftar lapak yang dapat digeser" tabIndex={hasilLapak.length > 1 ? 0 : undefined}>
-            {hasilLapak.map((x) => (
-              <button type="button" key={x.$id} className={'stall' + (lapak === x.$id ? ' on' : '')} aria-pressed={lapak === x.$id} onClick={() => pilihLapak(lapak === x.$id ? '' : x.$id)}>
+            {hasilLapak.map((x, n) => (
+              <button type="button" key={x.$id} className={'stall' + (lapak === x.$id ? ' on' : '')} style={{ '--i': n }} aria-pressed={lapak === x.$id} onClick={() => pilihLapak(lapak === x.$id ? '' : x.$id)}>
                 <div><b>{x.nama_usaha}</b><small>{x.nomor_tenant != null && `Tenant ${x.nomor_tenant} · `}{jumlahPerLapak.get(x.$id)} produk</small></div>
               </button>
             ))}
@@ -366,7 +408,7 @@ export default function Beranda() {
           {halamanProduk.map((halaman, indeks) => (
             <div key={indeks} className="halaman-produk" ref={indeks === halamanProduk.length - 1 && tampil.length > batasProduk ? ujungProduk : null}>
               {halaman.map((x, n) => (
-                <article key={x.$id} className="card prod" style={{ '--i': Math.min(n, 12) }}>
+                <article key={x.$id} data-id={x.$id} className="card prod" style={{ '--i': Math.min(n, 12) }}>
                   <Link href={`/produk/${x.$id}`} className="ph" aria-label={x.nama}>
                     {x.id_gambar ? <img src={img(x.id_gambar)} alt="" loading="lazy" decoding="async" /> : <span>{x.nama[0]}</span>}
                     {kategoriPerProduk.get(x.$id)?.length > 0 && <span className="kat">{kategori || kategoriPerProduk.get(x.$id)[0]}</span>}
@@ -395,7 +437,7 @@ export default function Beranda() {
                             >
                               <Ikon n="minus" size={16} />
                             </button>
-                            <span className="step-num">{keranjangMap[x.$id]}</span>
+                            <span key={keranjangMap[x.$id]} className="step-num" style={{ '--arah': arah }}>{keranjangMap[x.$id]}</span>
                             <button
                               type="button"
                               className="step-btn plus-btn"

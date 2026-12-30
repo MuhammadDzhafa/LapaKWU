@@ -53,9 +53,9 @@ function Lacak({ status, antar }) {
 function Modal({ judul, pesan, withInput, inputLabel, onOk, onBatal, busy }) {
   const [val, setVal] = useState('');
   return (
-    <div role="dialog" aria-modal="true" onClick={onBatal}
+    <div role="dialog" aria-modal="true" className="latar-modal" onClick={onBatal}
       style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.6)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()}
+      <div className="kotak-modal" onClick={(e) => e.stopPropagation()}
         style={{ background: '#fff', borderRadius: 12, padding: 24, maxWidth: 420, width: '100%', boxShadow: '0 20px 40px rgba(0,0,0,0.25)' }}>
         <b style={{ fontSize: '1.05rem', display: 'block', marginBottom: 8 }}>{judul}</b>
         {pesan && <p style={{ margin: '0 0 14px', color: 'var(--ink)', fontSize: '0.95rem', lineHeight: 1.5 }}>{pesan}</p>}

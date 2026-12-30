@@ -3,54 +3,75 @@ import { useEffect, useRef, useState } from 'react';
 
 const kurangiGerak = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* Bola kecil terbang dari tombol "+" menuju keranjang. */
-export function terbang(dari) {
-  if (!dari || kurangiGerak()) return;
-  const a = dari.getBoundingClientRect();
-  const tujuan = document.querySelector('.floating-cart-bar .cart-bar-icon-wrap');
-  const b = tujuan?.getBoundingClientRect();
-  const x0 = a.left + a.width / 2, y0 = a.top + a.height / 2;
-  const x1 = b ? b.left + b.width / 2 : innerWidth / 2, y1 = b ? b.top + b.height / 2 : innerHeight - 48;
-  const luar = document.createElement('div'), dalam = document.createElement('i');
-  luar.className = 'fly'; luar.setAttribute('aria-hidden', 'true'); luar.appendChild(dalam);
-  luar.style.cssText = `left:${x0 - 11}px;top:${y0 - 11}px`;
-  document.body.appendChild(luar);
-  const dur = 720;
-  luar.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${x1 - x0}px)` }], { duration: dur, easing: 'linear', fill: 'forwards' });
-  const sel = dalam.animate(
-    [{ transform: 'translateY(0) scale(1)' }, { transform: `translateY(${y1 - y0}px) scale(.35)` }],
-    { duration: dur, easing: 'cubic-bezier(.35,-.55,.65,1)', fill: 'forwards' },
-  );
-  sel.onfinish = () => {
-    luar.remove();
-    tujuan?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.28) rotate(-8deg)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+const HALUS = 'cubic-bezier(.2,.8,.2,1)';
+
+/* Titik tengah ikon keranjang di posisi akhirnya. Memakai offset, bukan getBoundingClientRect,
+   karena bilah keranjang mungkin masih bergerak naik saat produk pertama ditambahkan. */
+function titikKeranjang() {
+  const bilah = document.querySelector('.floating-cart-bar');
+  const ikon = bilah?.querySelector('.cart-bar-icon-wrap');
+  if (!ikon) return null;
+  return {
+    ikon,
+    x: bilah.offsetLeft - bilah.offsetWidth / 2 + ikon.offsetLeft + ikon.offsetWidth / 2,
+    y: bilah.offsetTop + ikon.offsetTop + ikon.offsetHeight / 2,
   };
 }
 
-/* Percikan kecil berwarna palet saat produk masuk keranjang. */
-export function percik(dari) {
-  if (!dari || kurangiGerak()) return;
-  const r = dari.getBoundingClientRect();
-  const x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
-  const warna = ['var(--or)', 'var(--ye)', 'var(--bl)', 'var(--ink)', 'var(--cr)'];
-  const wadah = document.createElement('div');
-  wadah.className = 'fly'; wadah.setAttribute('aria-hidden', 'true');
-  wadah.style.cssText = `left:${x0}px;top:${y0}px;width:0;height:0`;
-  document.body.appendChild(wadah);
-  let sisa = 10;
-  for (let i = 0; i < 10; i++) {
+function lapisan(x, y) {
+  const el = document.createElement('div');
+  el.className = 'fly'; el.setAttribute('aria-hidden', 'true');
+  el.style.cssText = `left:${x}px;top:${y}px;width:0;height:0`;
+  document.body.appendChild(el);
+  return el;
+}
+
+/* Percikan kecil berwarna palet di titik produk mendarat. */
+function percik(x, y) {
+  const warna = ['var(--or)', 'var(--ye)', 'var(--bl)', 'var(--cr)'];
+  const wadah = lapisan(x, y);
+  for (let i = 0; i < 6; i++) {
     const b = document.createElement('i');
-    const u = 5 + Math.random() * 6;
-    b.style.cssText = `position:absolute;left:${-u / 2}px;top:${-u / 2}px;width:${u}px;height:${u}px;border-radius:${i % 3 ? '50%' : '2px'};background:${warna[i % warna.length]}`;
+    b.style.cssText = `position:absolute;left:-4px;top:-4px;width:8px;height:8px;border:0;box-shadow:none;border-radius:${i % 2 ? '50%' : '2px'};background:${warna[i % warna.length]}`;
     wadah.appendChild(b);
-    const sudut = (i / 10) * Math.PI * 2 + Math.random() * 0.6, jarak = 34 + Math.random() * 30;
-    const a = b.animate([
-      { transform: 'translate(0,0) scale(1) rotate(0)', opacity: 1 },
-      { transform: `translate(${Math.cos(sudut) * jarak}px,${Math.sin(sudut) * jarak - 10}px) scale(1) rotate(${Math.random() * 240}deg)`, opacity: 1, offset: 0.6 },
-      { transform: `translate(${Math.cos(sudut) * jarak * 1.15}px,${Math.sin(sudut) * jarak + 22}px) scale(.2) rotate(${Math.random() * 360}deg)`, opacity: 0 },
-    ], { duration: 650 + Math.random() * 200, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
-    a.onfinish = () => { if (--sisa === 0) wadah.remove(); };
+    const sudut = Math.PI * (1.1 + (i / 5) * 0.8), jarak = 34 + (i % 3) * 9;
+    b.animate([
+      { transform: 'none', opacity: 1 },
+      { transform: `translate(${Math.cos(sudut) * jarak}px,${Math.sin(sudut) * jarak}px) rotate(140deg)`, opacity: 1, offset: 0.55 },
+      { transform: `translate(${Math.cos(sudut) * jarak * 1.2}px,${Math.sin(sudut) * jarak + 20}px) scale(.3) rotate(240deg)`, opacity: 0 },
+    ], { duration: 520, easing: HALUS, fill: 'forwards' });
   }
+  setTimeout(() => wadah.remove(), 540);
+}
+
+/* Foto produk yang ditambahkan melayang dan masuk ke keranjang. */
+export function terbang(dari) {
+  if (!dari || kurangiGerak()) return;
+  let foto = (dari.closest('.prod') || document.querySelector('main.split'))?.querySelector('.ph img');
+  let a = foto?.getBoundingClientRect();
+  if (!a || a.bottom < 0 || a.top > innerHeight) { foto = null; a = dari.getBoundingClientRect(); }
+  const u = foto ? Math.min(a.width, a.height, 150) : 24;
+  const x0 = a.left + a.width / 2, y0 = a.top + a.height / 2;
+  // Tunggu React memasang bilah keranjang; pada produk pertama bilah itu belum ada saat tombol ditekan.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const tujuan = titikKeranjang();
+    if (!tujuan) return;
+    const luar = lapisan(x0, y0);
+    const isi = document.createElement(foto ? 'img' : 'i');
+    if (foto) { isi.src = foto.currentSrc || foto.src; isi.alt = ''; }
+    isi.style.cssText = `position:absolute;left:${-u / 2}px;top:${-u / 2}px;width:${u}px;height:${u}px`;
+    luar.appendChild(isi);
+    const dur = 620;
+    luar.animate([{ transform: 'none' }, { transform: `translateX(${tujuan.x - x0}px)` }], { duration: dur, easing: 'cubic-bezier(.4,0,.7,1)', fill: 'forwards' });
+    isi.animate([
+      { transform: 'none' },
+      { transform: `translateY(${tujuan.y - y0}px) scale(${26 / u}) rotate(-14deg)` },
+    ], { duration: dur, easing: 'cubic-bezier(.4,-.35,.7,1)', fill: 'forwards' }).onfinish = () => {
+      luar.remove();
+      percik(tujuan.x, tujuan.y);
+      tujuan.ikon.animate([{ transform: 'none' }, { transform: 'scale(1.18,.84)', offset: 0.25 }, { transform: 'scale(.94,1.12)', offset: 0.55 }, { transform: 'none' }], { duration: 380, easing: 'ease-out' });
+    };
+  }));
 }
 
 /* Angka yang berhitung naik saat terlihat. */
@@ -83,14 +104,18 @@ export default function Motion() {
     let y0 = scrollY, rafScroll = 0;
     let gulir = html.hasAttribute('data-scrolled');
     let navTersembunyi = html.getAttribute('data-nav') === 'hide';
+    const progresOlehCss = CSS.supports('animation-timeline: scroll()');
 
     /* progres scroll + status header (mengecil, bersembunyi saat turun, muncul lagi saat naik) */
     const onScroll = () => {
       if (rafScroll) return;
       rafScroll = requestAnimationFrame(() => {
         rafScroll = 0;
-        const y = scrollY, maks = html.scrollHeight - innerHeight;
-        progress.current?.style.setProperty('--sp', maks > 0 ? (y / maks).toFixed(4) : '0');
+        const y = scrollY;
+        if (!progresOlehCss) {
+          const maks = html.scrollHeight - innerHeight;
+          progress.current?.style.setProperty('--sp', maks > 0 ? (y / maks).toFixed(4) : '0');
+        }
         if (gulir !== (y > 24)) html.toggleAttribute('data-scrolled', gulir = y > 24);
         const turun = y > y0 + 6, naik = y < y0 - 6;
         const sembunyi = y >= 220 && !naik && (turun || navTersembunyi);
@@ -114,12 +139,8 @@ export default function Motion() {
     };
     addEventListener('keydown', kunci);
 
-    const klikTambah = (e) => { const t = e.target.closest?.('.plus,.step-btn.plus-btn'); if (t && !t.disabled) percik(t); };
-    addEventListener('click', klikTambah);
-
     return () => {
       removeEventListener('scroll', onScroll); removeEventListener('keydown', kunci);
-      removeEventListener('click', klikTambah);
       cancelAnimationFrame(rafScroll);
     };
   }, []);

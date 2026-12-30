@@ -64,6 +64,11 @@ export function PetaTenant({ nomor }) {
       <text className="denah-label denah-label-putih" transform="translate(51 638) rotate(-90)">GEDUNG B · SAYAP KIRI</text>
       <text className="denah-label denah-label-putih" transform="translate(1203 638) rotate(90)">GEDUNG A · SAYAP KANAN</text>
       {meja.map((data) => <MejaTenant key={data.x + '-' + data.y} data={data} aktif={nomor} />)}
+      {meja.flatMap(({ nomor: daftar, x, y, lebar, tinggi, vertikal }) => daftar.map((angka, i) => {
+        if (angka !== nomor) return null;
+        const l = vertikal ? lebar : lebar / daftar.length, t = vertikal ? tinggi / daftar.length : tinggi;
+        return <rect key={`${x}-${y}`} className="denah-bidik" x={x + 4 + (vertikal ? 0 : i * l)} y={y + 4 + (vertikal ? i * t : 0)} width={l - 8} height={t - 8} rx="10" />;
+      }))}
       <rect className="denah-lapakwu" x="195" y="920" width="404" height="66" rx="14" />
       <text className="denah-label" x="397" y="963">LapakWU</text>
       <path className="denah-garis" d="M464 1108v-86a86 86 0 0 1 86 86m240 0v-86a86 86 0 0 0-86 86" />

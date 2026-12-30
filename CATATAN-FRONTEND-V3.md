@@ -26,3 +26,10 @@ Hanya tampilan yang diubah. API, database, dan logika bisnis tidak disentuh. Pal
 - Indikator meluncur dengan pegas antar tab dashboard dan antar menu dock HP.
 - Penunjuk kursor halus yang membesar di atas tombol dan kartu (hanya mouse/trackpad).
 - Cincin warna berputar di tepi kartu produk saat disorot; kilau sekali lewat di judul hero.
+
+## Putaran "lapak buka" (v6): lebih hidup, jauh lebih ringan
+- Beranda punya satu adegan pembuka: tirai naik, tenda tergulung turun, papan berayun, dagangan ditata di meja. Hanya sekali per kunjungan; kembali ke katalog tidak mengulangnya.
+- Sesudah itu gerak hanya menjawab tindakan: foto produk terbang ke keranjang, angka jumlah bergulir naik/turun, kartu bergeser saat katalog disaring, garis pelacak pesanan mengalir dari kiri, denah membidik tenant yang dicari.
+- Peragaan di hero: tiap ada yang terjual, satu jeruk melompat. Peragaan dan teks berjalan berhenti saat hero di luar layar.
+- Dihapus karena berat: sekitar 30 animasi tanpa henti di beranda, blur saat foto muncul, cincin warna yang berputar terus, denyut box-shadow, dan backdrop-filter pada label kategori, kartu pencarian, latar modal, serta header/dock HP.
+- Aturan untuk animasi baru: utamakan transform/opacity, jangan memakai `infinite` untuk hiasan, dan taruh di dalam `prefers-reduced-motion:no-preference`.
