@@ -70,12 +70,12 @@ export function PetaTenant({ nomor }) {
         return <rect key={`${x}-${y}`} className="denah-bidik" x={x + 4 + (vertikal ? 0 : i * l)} y={y + 4 + (vertikal ? i * t : 0)} width={l - 8} height={t - 8} rx="10" />;
       }))}
       <rect className="denah-lapakwu" x="195" y="920" width="404" height="66" rx="14" />
-      <text className="denah-label" x="397" y="963">LapakWU</text>
+      <text className="denah-label" x="397" y="963">LapaKWU</text>
       <path className="denah-garis" d="M464 1108v-86a86 86 0 0 1 86 86m240 0v-86a86 86 0 0 0-86 86" />
-      <text className="denah-arah denah-masuk" x="583" y="1073">↑</text>
-      <text className="denah-arah denah-keluar" x="671" y="1073">↓</text>
-      <text className="denah-masuk" x="583" y="1100">Masuk</text>
-      <text className="denah-keluar" x="671" y="1100">Keluar</text>
+      <text className="denah-arah denah-masuk" x="589" y="1073">↑</text>
+      <text className="denah-arah denah-keluar" x="665" y="1073">↓</text>
+      <text className="denah-masuk" x="589" y="1100">Masuk</text>
+      <text className="denah-keluar" x="665" y="1100">Keluar</text>
       <rect className="denah-sayap" x="435" y="1120" width="384" height="53" rx="26" />
       <text className="denah-label denah-label-putih" x="627" y="1156">PINTU MASUK / KELUAR</text>
     </svg>
