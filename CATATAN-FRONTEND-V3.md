@@ -33,11 +33,4 @@ Hanya tampilan yang diubah. API, database, dan logika bisnis tidak disentuh. Pal
 - Peragaan di hero: tiap ada yang terjual, satu jeruk melompat. Peragaan dan teks berjalan berhenti saat hero di luar layar.
 - Dihapus karena berat: sekitar 30 animasi tanpa henti di beranda, blur saat foto muncul, cincin warna yang berputar terus, denyut box-shadow, dan backdrop-filter pada label kategori, kartu pencarian, latar modal, serta header/dock HP.
 - Aturan untuk animasi baru: utamakan transform/opacity, jangan memakai `infinite` untuk hiasan, dan taruh di dalam `prefers-reduced-motion:no-preference`.
-
-## Putaran "jalan bazar" (v7)
-- `src/components/Bazar.jsx` (baru): hero berisi deretan lapak, satu per kategori (5 kategori dengan produk terbanyak). Mengetuk lapak menyaring katalog. Pembeli berjalan ke lapak yang disorot atau dipilih.
-- Gambar dagangan dipilih dari nama kategori di `DAGANGAN`; kategori yang tidak dikenal memakai gambar umum.
-- Peragaan stok dan rekap pindah dari hero ke ajakan mitra.
-- Harga memakai bentuk label gantung (`.tag`), kartu lapak menonjolkan nomor tenant, cara belanja menjadi satu rute di samping denah, dan denah memakai palet LapaKWU.
-- Denah di beranda menandai tenant dari lapak yang sedang dipilih.
-- Dihapus: teks berjalan, gradasi dan butiran di hero, angka ringkasan, cincin warna pada kartu, kilau judul.
+- Judul hero, ajakan mitra, dan tulisan besar di footer memakai gradien dari palet. Tata letak beranda tetap mengikuti `main`.

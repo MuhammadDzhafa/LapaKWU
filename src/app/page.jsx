@@ -5,16 +5,15 @@ import { list, Query, rp, img } from '@/lib/aw';
 import { useSaya } from '@/components/Shell';
 import { PetaTenant } from '@/components/DenahTenant';
 import Lapak from '@/components/Lapak';
-import Bazar, { Kampus } from '@/components/Bazar';
 import PilihAddOn from '@/components/PilihAddOn';
 import { kategoriProduk } from '@/lib/kategori';
 import Ikon from '@/components/Ikon';
 import Logo from '@/components/Logo';
-import { terbang } from '@/components/Motion';
+import { Hitung, terbang } from '@/components/Motion';
 
 const kurangiGerak = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Peragaan di ajakan mitra: tiap ada yang terjual, stok turun dan rekap naik, sama seperti di dashboard mitra.
+// Peragaan di hero: tiap ada yang terjual, stok turun dan rekap naik, sama seperti di dashboard mitra.
 function Live({ i }) {
   const n = i % 5, stok = 12 - n, rekap = 21000 + n * 7000;
   return (<div aria-hidden="true">
@@ -25,19 +24,21 @@ function Live({ i }) {
   </div>);
 }
 
-// Panggung ajakan mitra: lapak miring mengikuti pointer dan memperagakan penjualan.
-// Peragaan berhenti saat tidak terlihat. Mati kalau pengguna mengurangi gerakan.
+// Panggung hero: lapak miring mengikuti pointer dan memperagakan penjualan.
+// Peragaan serta teks berjalan berhenti saat hero tidak terlihat. Mati kalau pengguna mengurangi gerakan.
 function Panggung() {
   const ref = useRef(null);
   const [laku, setLaku] = useState(0);
   useEffect(() => {
+    const hero = ref.current.closest('.hero2');
     if (kurangiGerak() || !('IntersectionObserver' in window)) return;
     let t;
     const io = new IntersectionObserver(([e]) => {
+      hero.toggleAttribute('data-jeda', !e.isIntersecting);
       clearInterval(t);
       if (e.isIntersecting) t = setInterval(() => { if (!document.hidden) setLaku((x) => x + 1); }, 3200);
     });
-    io.observe(ref.current);
+    io.observe(hero);
     return () => { io.disconnect(); clearInterval(t); };
   }, []);
   const gerak = (e) => {
@@ -56,6 +57,7 @@ function Panggung() {
 let sudahBuka = false;
 
 const JUDUL = ['Belanja', 'di', 'lapak', 'teman', 'sekampus.'];
+const TICKER_ITEMS = Array.from({ length: 6 }, () => ['Ambil di lapak', 'QRIS', 'Bayar di tempat', 'Produk mitra KWU']).flat();
 const PRODUK_PER_TAMPIL = 24;
 let katalogTerakhir;
 let permintaanKatalog;
@@ -121,6 +123,7 @@ function NavigasiKatalog({ rel, label, jumlah }) {
   if (jumlah < 2) return null;
   return (
     <div className="navigasi-produk">
+      <small className="muted">Geser untuk melihat {label} lainnya</small>
       <button type="button" className="chip" aria-label={`Geser ${label} ke kiri`} aria-controls={`rel-${label}`} onClick={() => geser(-1)}><Ikon n="chevron-left" size={18} /></button>
       <button type="button" className="chip" aria-label={`Geser ${label} ke kanan`} aria-controls={`rel-${label}`} onClick={() => geser(1)}><Ikon n="chevron-right" size={18} /></button>
     </div>
@@ -144,7 +147,7 @@ function useKolomProduk() {
   return kolom;
 }
 
-const ANIMASI_BERANDA = '.stall, .prod, .rute, .band';
+const ANIMASI_BERANDA = '.stall, .prod, .step, .band';
 
 export default function Beranda() {
   const { akun, peran, keranjang, ubahItemKeranjang } = useSaya();
@@ -231,11 +234,6 @@ export default function Beranda() {
   const layananMitra = useMemo(() => new Map(m.map((mitra) => [mitra.$id, mitra])), [m]);
   const kategoriPerProduk = useMemo(() => new Map((p ?? []).map((produk) => [produk.$id, kategoriProduk(produk)])), [p]);
   const kat = useMemo(() => [...new Set([...kategoriPerProduk.values()].flat())].sort((a, b) => a.localeCompare(b, 'id')), [kategoriPerProduk]);
-  const kios = useMemo(() => {
-    const jumlah = new Map();
-    for (const nama of [...kategoriPerProduk.values()].flat()) jumlah.set(nama, (jumlah.get(nama) ?? 0) + 1);
-    return [...jumlah].map(([nama, n]) => ({ nama, jumlah: n })).sort((a, b) => b.jumlah - a.jumlah || a.nama.localeCompare(b.nama, 'id')).slice(0, 5);
-  }, [kategoriPerProduk]);
   const lapakAda = useMemo(() => {
     const ids = new Set((p ?? []).map((produk) => produk.id_mitra));
     return m.filter((mitra) => ids.has(mitra.$id));
@@ -315,12 +313,6 @@ export default function Beranda() {
     setK(nilai);
     setBatasProduk(PRODUK_PER_TAMPIL);
   };
-  // Lapak di hero: beri waktu pembeli berjalan, lalu antar ke produknya.
-  const pilihKios = (nama) => {
-    pilihKategori(nama);
-    setLapak(''); setQ('');
-    setTimeout(() => judulProduk.current?.scrollIntoView({ block: 'start' }), kurangiGerak() ? 0 : 480);
-  };
   const pilihLapak = (id) => {
     catatPosisi();
     setLapak(id);
@@ -347,18 +339,36 @@ export default function Beranda() {
       {buka && <div className="curtain" aria-hidden="true"><span className="brand"><Logo /></span></div>}
       {produkAddOn && <PilihAddOn produk={produkAddOn} onTutup={() => setProdukAddOn(null)} />}
       <section className="hero2" data-buka={buka ? '' : undefined}>
+        <div className="aurora" aria-hidden="true"><i /><i /><i /><b /></div>
         <div className="awning" aria-hidden="true" />
         <div className="wrap">
-          <h1 aria-label={JUDUL.join(' ')}>{JUDUL.map((w, i) => <Fragment key={w}><span className="w" aria-hidden="true" style={{ '--w': i }}><span>{w}</span></span>{i < JUDUL.length - 1 && ' '}</Fragment>)}</h1>
           <div>
+            <h1 aria-label={JUDUL.join(' ')}>{JUDUL.map((w, i) => <Fragment key={w}><span className="w" aria-hidden="true" style={{ '--w': i }}><span>{w}</span></span>{i < JUDUL.length - 1 && ' '}</Fragment>)}</h1>
             <p className="lead">Banyak mitra, satu keranjang. Bayar lewat QRIS atau langsung di lapak, lalu ambil pesananmu saat siap.</p>
             <div className="cta">
               <a href="#katalog" className="btn lg">Lihat produk</a>
               {peran !== 'mitra' && <Link href="/mitra/tata-cara" className="btn lg out">Buka lapakmu</Link>}
             </div>
+            {p && p.length > 0 && (
+              <ul className="hstats" aria-label="Isi katalog saat ini">
+                <li><b><Hitung ke={p.length} /></b> produk</li>
+                <li><b><Hitung ke={lapakAda.length} /></b> lapak mitra</li>
+                <li><b><Hitung ke={kat.length} /></b> kategori</li>
+              </ul>
+            )}
+          </div>
+          <Panggung />
+        </div>
+        <div className="ticker" aria-hidden="true">
+          <div className="ticker-track">
+            <div className="ticker-group">
+              {TICKER_ITEMS.map((t, idx) => <span key={'t1-' + idx}>{t}</span>)}
+            </div>
+            <div className="ticker-group" aria-hidden="true">
+              {TICKER_ITEMS.map((t, idx) => <span key={'t2-' + idx}>{t}</span>)}
+            </div>
           </div>
         </div>
-        <div className="jalan"><Kampus /><Bazar kategori={kios} terpilih={kategori} onPilih={pilihKios} /></div>
       </section>
 
       <div className="wrap">
@@ -376,15 +386,12 @@ export default function Beranda() {
 
       {lapakAda.length > 0 && (
         <section className="sec" id="mitra"><div className="wrap">
-          <div className="kepala-rel">
-            <h2>Lapak mitra <span className="jml">{hasilLapak.length}</span></h2>
-            <NavigasiKatalog rel={relLapak} label="lapak" jumlah={hasilLapak.length} />
-          </div>
+          <h2>Lapak mitra <span className="jml">{hasilLapak.length}</span></h2>
+          <NavigasiKatalog rel={relLapak} label="lapak" jumlah={hasilLapak.length} />
           <div id="rel-lapak" ref={relLapak} className="rel-produk stalls" role="region" aria-label="Daftar lapak yang dapat digeser" tabIndex={hasilLapak.length > 1 ? 0 : undefined}>
             {hasilLapak.map((x, n) => (
               <button type="button" key={x.$id} className={'stall' + (lapak === x.$id ? ' on' : '')} style={{ '--i': n }} aria-pressed={lapak === x.$id} onClick={() => pilihLapak(lapak === x.$id ? '' : x.$id)}>
-                {x.nomor_tenant != null && <span className="no"><small>Tenant</small> {x.nomor_tenant}</span>}
-                <span className="isi"><b>{x.nama_usaha}</b><small>{jumlahPerLapak.get(x.$id)} produk</small></span>
+                <div><b>{x.nama_usaha}</b><small>{x.nomor_tenant != null && `Tenant ${x.nomor_tenant} · `}{jumlahPerLapak.get(x.$id)} produk</small></div>
               </button>
             ))}
           </div>
@@ -393,11 +400,9 @@ export default function Beranda() {
       )}
 
       <section className="sec"><div className="wrap">
-        <div className="kepala-rel">
-          <h2 ref={judulProduk} tabIndex={-1} className="judul-katalog">{lapakDipilih ? `Produk ${lapakDipilih.nama_usaha}` : kategori || 'Semua produk'}{p && <span className="jml" aria-label={`${tampil.length} produk`}>{tampil.length}</span>}</h2>
-          <NavigasiKatalog rel={relProduk} label="produk" jumlah={jumlahHalaman} />
-        </div>
+        <h2 ref={judulProduk} tabIndex={-1} className="judul-katalog">{lapakDipilih ? `Produk ${lapakDipilih.nama_usaha}` : 'Semua produk'}{p && <span className="jml" aria-label={`${tampil.length} produk`}>{tampil.length}</span>}</h2>
         {lapakDipilih && <button type="button" className="chip hapus-filter-lapak" onClick={() => pilihLapak('')}>Lihat produk semua lapak</button>}
+        <NavigasiKatalog rel={relProduk} label="produk" jumlah={jumlahHalaman} />
         <div id="rel-produk" ref={relProduk} className="rel-produk rel-kartu-produk" role="region" aria-label="Daftar produk" tabIndex={jumlahHalaman > 1 ? 0 : undefined} style={{ '--kolom-produk': kolomProduk }}>
           {p === null && <div className="halaman-produk">{Array.from({ length: 6 }, (_, i) => <div key={i} className="skel" />)}</div>}
           {halamanProduk.map((halaman, indeks) => (
@@ -465,31 +470,26 @@ export default function Beranda() {
         {p && !tampil.length && <p className="kosong">{p.length ? 'Tidak ada produk yang cocok. Coba kata kunci, kategori, atau lapak lain.' : 'Belum ada produk. Mitra yang sudah diverifikasi bisa menambahkannya dari menu Lapak saya.'}</p>}
       </div></section>
 
-      <section className="sec petunjuk"><div className="wrap">
-        <div id="cara">
-          <h2>Cara belanja</h2><p className="sub">Tiga langkah, dari katalog sampai barang di tanganmu.</p>
-          <ol className="rute">
-            <li><h3>Pilih produk</h3><p>Cari di katalog, lalu masukkan ke keranjang atau langsung beli sekarang.</p></li>
-            <li><h3>Bayar dan pesan</h3><p>Pilih QRIS dengan unggah bukti transfer, atau bayar langsung di lapak.</p></li>
-            <li><h3>Ambil pesanan</h3><p>Pantau status pesananmu. Setelah siap, cari nomor tenant lapaknya di denah dan ambil di sana.</p></li>
-          </ol>
+      <section className="sec" id="cara"><div className="wrap">
+        <h2>Cara belanja</h2><p className="sub">Tiga langkah, dari katalog sampai barang di tanganmu.</p>
+        <div className="steps">
+          <div className="step"><i>1</i><h3>Pilih produk</h3><p className="muted">Cari di katalog, lalu masukkan ke keranjang atau langsung beli sekarang.</p></div>
+          <div className="step"><i>2</i><h3>Bayar dan pesan</h3><p className="muted">Pilih QRIS dengan unggah bukti transfer, atau bayar langsung di lapak.</p></div>
+          <div className="step"><i>3</i><h3>Ambil pesanan</h3><p className="muted">Pantau status pesananmu dan ambil dari lapak mitra setelah siap.</p></div>
         </div>
-        <section id="denah" aria-labelledby="judul-denah">
-          <h2 id="judul-denah">{lapakDipilih?.nomor_tenant != null ? `Denah tenant ${lapakDipilih.nomor_tenant}` : 'Denah tenant'}</h2>
-          <div className="denah-peta"><PetaTenant nomor={lapakDipilih?.nomor_tenant} /></div>
-        </section>
-      </div></section>
-
-      {peran !== 'mitra' && (
-        <div className="wrap"><div className="band">
-          <div>
-            <h2>Punya usaha kecil? Buka lapakmu di sini.</h2>
-            <p>Kelola produk, stok, pesanan, dan saldo dalam satu tempat.</p>
-            <Link href="/mitra/tata-cara" className="btn lg">Daftar jadi mitra</Link>
+        <section className="denah-beranda" id="denah" aria-labelledby="judul-denah">
+          <h2 id="judul-denah">Denah tenant</h2>
+          <div className="denah-peta">
+            <PetaTenant />
           </div>
-          <Panggung />
-        </div></div>
-      )}
+        </section>
+        {peran !== 'mitra' && (
+          <div className="band">
+            <div><h2>Punya usaha kecil? Buka lapakmu di sini.</h2><p>Kelola produk, stok, pesanan, dan saldo dalam satu tempat.</p></div>
+            <Link href="/mitra/tata-cara" className="btn sun lg">Daftar jadi mitra</Link>
+          </div>
+        )}
+      </div></section>
     </>
   );
 }
